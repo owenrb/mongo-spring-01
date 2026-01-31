@@ -1,0 +1,30 @@
+services:
+  mongodb:
+    image: percona/percona-server-mongodb:8.0
+    container_name: mongodb_percona
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=admin
+      - MONGO_INITDB_ROOT_PASSWORD=secretpassword
+    volumes:
+      - mongodb_data:/data/db
+    ports:
+      - "27017:27017"
+    restart: always
+
+  mongo-express:
+    image: mongo-express
+    container_name: mongo_express
+    depends_on:
+      - mongodb
+    environment:
+      - ME_CONFIG_MONGODB_ADMINUSERNAME=admin
+      - ME_CONFIG_MONGODB_ADMINPASSWORD=secretpassword
+      - ME_CONFIG_MONGODB_URL=mongodb://admin:secretpassword@mongodb:27017/
+      - ME_CONFIG_BASICAUTH_USERNAME=webuser
+      - ME_CONFIG_BASICAUTH_PASSWORD=webpassword
+    ports:
+      - "8081:8081"
+    restart: always
+
+volumes:
+  mongodb_data:
