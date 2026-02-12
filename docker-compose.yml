@@ -1,25 +1,95 @@
 services:
-  mongodb:
+  mongo1:
     image: percona/percona-server-mongodb:8.0
-    container_name: mongodb_percona
+    container_name: mongo1
+    command: ["--replSet", "rs0", "--bind_ip_all", "--keyFile", "/etc/mongo-keyfile"]
     environment:
       - MONGO_INITDB_ROOT_USERNAME=admin
       - MONGO_INITDB_ROOT_PASSWORD=secretpassword
     volumes:
-      - mongodb_data:/data/db
+      - mongo1_data:/data/db
+      - ./keyfile:/etc/mongo-keyfile:ro # Read-only keyfile mapping
     ports:
       - "27017:27017"
+    healthcheck:
+      test: echo "try { rs.status() } catch (err) { rs.initiate({_id:'rs0', members:[{_id:0,host:'mongo1:27017'},{_id:1,host:'mongo2:27017'},{_id:2,host:'mongo3:27017'}]}) }" | mongosh --port 27017 --quiet
+      interval: 10s
+      timeout: 10s
+      retries: 5
     restart: always
+
+  mongo2:
+    image: percona/percona-server-mongodb:8.0
+    container_name: mongo2
+    command: ["--replSet", "rs0", "--bind_ip_all", "--keyFile", "/etc/mongo-keyfile"]
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=admin
+      - MONGO_INITDB_ROOT_PASSWORD=secretpassword
+    volumes:
+      - mongo2_data:/data/db
+      - ./keyfile:/etc/mongo-keyfile:ro
+    ports:
+      - "27018:27017" # Mapped to host 27018
+    depends_on:
+      - mongo1
+    restart: always
+
+  mongo3:
+    image: percona/percona-server-mongodb:8.0
+    container_name: mongo3
+    command: ["--replSet", "rs0", "--bind_ip_all", "--keyFile", "/etc/mongo-keyfile"]
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=admin
+      - MONGO_INITDB_ROOT_PASSWORD=secretpassword
+    volumes:
+      - mongo3_data:/data/db
+      - ./keyfile:/etc/mongo-keyfile:ro
+    ports:
+      - "27019:27017" # Mapped to host 27019
+    depends_on:
+      - mongo1
+    restart: always
+
+  # Auto-initializer (Optional but recommended)
+  # This waits for mongo1 to be ready and initializes the replica set configuration
+  mongo-init:
+    image: percona/percona-server-mongodb:8.0
+    container_name: mongo_init
+    restart: "no"
+    depends_on:
+      - mongo1
+      - mongo2
+      - mongo3
+    command: >
+      bash -c "sleep 10 && mongosh --host mongo1:27017 -u admin -p secretpassword --eval \"
+      try {
+        rs.status();
+        print('Replica set already initialized');
+      } catch (e) {
+        rs.initiate({
+          _id: 'rs0',
+          members: [
+            { _id: 0, host: 'mongo1:27017' },
+            { _id: 1, host: 'mongo2:27017' },
+            { _id: 2, host: 'mongo3:27017' }
+          ]
+        });
+        print('Replica set initialized');
+      }
+      \""
 
   mongo-express:
     image: mongo-express
     container_name: mongo_express
     depends_on:
-      - mongodb
+      - mongo1
+      - mongo2
+      - mongo3
     environment:
       - ME_CONFIG_MONGODB_ADMINUSERNAME=admin
       - ME_CONFIG_MONGODB_ADMINPASSWORD=secretpassword
-      - ME_CONFIG_MONGODB_URL=mongodb://admin:secretpassword@mongodb:27017/
+      # Connection string updated for Replica Set
+      - ME_CONFIG_MONGODB_URL=mongodb://admin:secretpassword@mongo1:27017,mongo2:27017,mongo3:27017/?replicaSet=rs0&authSource=admin
       - ME_CONFIG_BASICAUTH_USERNAME=webuser
       - ME_CONFIG_BASICAUTH_PASSWORD=webpassword
     ports:
@@ -27,4 +97,6 @@ services:
     restart: always
 
 volumes:
-  mongodb_data:
+  mongo1_data:
+  mongo2_data:
+  mongo3_data:

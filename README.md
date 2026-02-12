@@ -1,4 +1,4 @@
-# Mongo Spring 01
+# Mongo Spring 02 - Replica Set
 
 This is a Spring Boot application that integrates with MongoDB.
 
@@ -15,12 +15,24 @@ This is a Spring Boot application that integrates with MongoDB.
 2. **Configuration**
    Ensure your MongoDB instance is running. Configure the connection settings in `src/main/resources/application.properties` or `application.yml` if necessary.
 
-3. **Build the project**
+3. **Run Docker Compose**
+   ```bash
+   docker-compose up -d
+   ```
+
+
+4. **Build the project**
    ```bash
    mvn clean install
    ```
 
-4. **Run the application**
+5. **Run the application**
    ```bash
    mvn spring-boot:run
    ```
+
+6. **Run Swagger UI**
+
+   http://localhost:8080/swagger-ui/index.html
+
+
